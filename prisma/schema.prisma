@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum QuestionType {
+  multiple_choice
+  true_false
+}
+
+enum SessionState {
+  WAITING
+  PLAYING
+  REVEALING
+  ENDED
+}
+
+model Quiz {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  defaultTimeLimit Int?
+  createdAt   DateTime   @default(now())
+  questions   Question[]
+  sessions    Session[]
+}
+
+model Question {
+  id           String       @id @default(cuid())
+  quizId        String
+  type          QuestionType
+  question      String
+  options       Json?
+  correctIndex  Int
+  timeLimit     Int
+  points        Int
+  orderIndex    Int
+  createdAt     DateTime     @default(now())
+  quiz          Quiz         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers       Answer[]
+
+  @@unique([quizId, orderIndex])
+  @@index([quizId])
+}
+
+model Session {
+  id                   String       @id @default(cuid())
+  pin                  String       @unique
+  quizId               String
+  state                SessionState @default(WAITING)
+  currentQuestionIndex Int          @default(-1)
+  createdAt            DateTime     @default(now())
+  startedAt            DateTime?
+  endedAt              DateTime?
+  quiz                 Quiz         @relation(fields: [quizId], references: [id])
+  players              Player[]
+
+  @@index([quizId])
+}
+
+model Player {
+  id        String   @id @default(cuid())
+  sessionId String
+  nickname  String
+  score     Int      @default(0)
+  joinedAt  DateTime @default(now())
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  answers   Answer[]
+
+  @@unique([sessionId, nickname])
+  @@index([sessionId])
+}
+
+model Answer {
+  id            String   @id @default(cuid())
+  playerId      String
+  questionId    String
+  selectedIndex Int
+  isCorrect     Boolean
+  responseTime  Int
+  createdAt     DateTime @default(now())
+  player        Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  question      Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([playerId, questionId])
+  @@index([playerId])
+  @@index([questionId])
+}
+
+model AdminToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  label     String?
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime?
+  expiresAt DateTime?
+  revokedAt DateTime?
+}
